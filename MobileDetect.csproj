@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TShockDir Condition="'$(TShockDir)' == ''">$(MSBuildThisFileDirectory)tshock</TShockDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="TShockAPI" HintPath="$(TShockDir)/ServerPlugins/TShockAPI.dll" Private="false" />
+    <Reference Include="TerrariaServer" HintPath="$(TShockDir)/bin/TerrariaServer.dll" Private="false" />
+    <Reference Include="OTAPI" HintPath="$(TShockDir)/bin/OTAPI.dll" Private="false" />
+    <Reference Include="ModFramework" HintPath="$(TShockDir)/bin/ModFramework.dll" Private="false" />
+  </ItemGroup>
+
+</Project>
