@@ -1,12 +1,17 @@
 using System;
 using Terraria;
 using TerrariaApi.Server;
+using TShockAPI;
 
 namespace MobileDetect;
 
 [ApiVersion(2, 1)]
 public sealed class Plugin : TerrariaPlugin
 {
+    const int ProbeDelayMs = 3000;
+
+    readonly Probe[] probes = new Probe[Main.maxPlayers];
+
     public Plugin(Main game) : base(game) { }
 
     public override string Name => "MobileDetect";
@@ -14,5 +19,42 @@ public sealed class Plugin : TerrariaPlugin
     public override string Description => "Tells phone players from PC players.";
     public override Version Version => new(1, 0);
 
-    public override void Initialize() { }
+    public override void Initialize()
+    {
+        ServerApi.Hooks.NetGreetPlayer.Register(this, OnGreet);
+        ServerApi.Hooks.ServerLeave.Register(this, OnLeave);
+        ServerApi.Hooks.NetGetData.Register(this, OnGetData);
+        ServerApi.Hooks.GameUpdate.Register(this, OnUpdate);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            ServerApi.Hooks.NetGreetPlayer.Deregister(this, OnGreet);
+            ServerApi.Hooks.ServerLeave.Deregister(this, OnLeave);
+            ServerApi.Hooks.NetGetData.Deregister(this, OnGetData);
+            ServerApi.Hooks.GameUpdate.Deregister(this, OnUpdate);
+        }
+        base.Dispose(disposing);
+    }
+
+    void OnGreet(GreetPlayerEventArgs e) => probes[e.Who] = new Probe(TShock.Players[e.Who], ProbeDelayMs);
+
+    void OnLeave(LeaveEventArgs e) => probes[e.Who] = null;
+
+    void OnGetData(GetDataEventArgs e)
+    {
+        if (e.MsgID != PacketTypes.SignRead || probes[e.Msg.whoAmI] is not { } probe)
+            return;
+        var data = e.Msg.readBuffer;
+        if (probe.OnSignRead(BitConverter.ToInt16(data, e.Index), BitConverter.ToInt16(data, e.Index + 2)))
+            e.Handled = true;
+    }
+
+    void OnUpdate(EventArgs e)
+    {
+        foreach (var probe in probes)
+            probe?.Update();
+    }
 }
