@@ -11,6 +11,7 @@ public sealed class Plugin : TerrariaPlugin
     const int ProbeDelayMs = 50;
 
     readonly Probe[] probes = new Probe[Main.maxPlayers];
+    readonly Ping ping = new();
 
     public Plugin(Main game) : base(game) { }
 
@@ -24,6 +25,7 @@ public sealed class Plugin : TerrariaPlugin
         ServerApi.Hooks.NetGreetPlayer.Register(this, OnGreet);
         ServerApi.Hooks.ServerLeave.Register(this, OnLeave);
         ServerApi.Hooks.NetGetData.Register(this, OnGetData);
+        ServerApi.Hooks.NetSendData.Register(this, OnSendData);
         ServerApi.Hooks.GameUpdate.Register(this, OnUpdate);
     }
 
@@ -34,22 +36,33 @@ public sealed class Plugin : TerrariaPlugin
             ServerApi.Hooks.NetGreetPlayer.Deregister(this, OnGreet);
             ServerApi.Hooks.ServerLeave.Deregister(this, OnLeave);
             ServerApi.Hooks.NetGetData.Deregister(this, OnGetData);
+            ServerApi.Hooks.NetSendData.Deregister(this, OnSendData);
             ServerApi.Hooks.GameUpdate.Deregister(this, OnUpdate);
         }
         base.Dispose(disposing);
     }
 
-    void OnGreet(GreetPlayerEventArgs e) => probes[e.Who] = new Probe(TShock.Players[e.Who], ProbeDelayMs);
+    void OnGreet(GreetPlayerEventArgs e) => probes[e.Who] = new Probe(TShock.Players[e.Who], ping, ProbeDelayMs);
 
     void OnLeave(LeaveEventArgs e) => probes[e.Who] = null;
 
+    void OnSendData(SendDataEventArgs e)
+    {
+        if (e.MsgId == PacketTypes.ContinueConnecting)
+            ping.Start(e.remoteClient);
+    }
+
     void OnGetData(GetDataEventArgs e)
     {
-        if (e.MsgID != PacketTypes.SignRead || probes[e.Msg.whoAmI] is not { } probe)
-            return;
-        var data = e.Msg.readBuffer;
-        if (probe.OnSignRead(BitConverter.ToInt16(data, e.Index), BitConverter.ToInt16(data, e.Index + 2)))
-            e.Handled = true;
+        int who = e.Msg.whoAmI;
+        if (e.MsgID == PacketTypes.PlayerInfo)
+            ping.Stop(who);
+        else if (e.MsgID == PacketTypes.SignRead && probes[who] is { } probe)
+        {
+            var data = e.Msg.readBuffer;
+            if (probe.OnSignRead(BitConverter.ToInt16(data, e.Index), BitConverter.ToInt16(data, e.Index + 2)))
+                e.Handled = true;
+        }
     }
 
     void OnUpdate(EventArgs e)

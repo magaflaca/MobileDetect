@@ -8,18 +8,20 @@ namespace MobileDetect;
 
 sealed class Probe
 {
-    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 1500, WaitMs = 500, MaxAttempts = 6;
+    const int ShowMs = 600, LateMs = 3000, RetryMs = 1500, WaitMs = 500, MaxAttempts = 6;
 
     readonly TSPlayer player;
-    readonly HashSet<(int, int)> shown = [];
+    readonly Ping ping;
+    readonly Dictionary<(int, int), DateTime> shown = [];
     List<SignSpot> spots = [];
     SignSpot? current;
     int attempts, phase, index;
-    DateTime due, shownAt, startedAt;
+    DateTime due, shownAt;
 
-    public Probe(TSPlayer player, int delayMs)
+    public Probe(TSPlayer player, Ping ping, int delayMs)
     {
         this.player = player;
+        this.ping = ping;
         due = DateTime.UtcNow.AddMilliseconds(delayMs);
     }
 
@@ -36,16 +38,12 @@ sealed class Probe
                 due = now.AddMilliseconds(WaitMs);
             return;
         }
-        if (index + 1 < spots.Count && (now - shownAt).TotalMilliseconds >= SwapMs)
-        {
-            Hide();
-            Show(spots[++index]);
-            return;
-        }
-        if ((now - startedAt).TotalMilliseconds < TimeoutMs)
+        if ((now - shownAt).TotalMilliseconds < ping[player.Index] + ShowMs)
             return;
         Hide();
-        if (++attempts >= MaxAttempts)
+        if (++index < spots.Count)
+            Show(spots[index]);
+        else if (++attempts >= MaxAttempts)
             Finish(false);
         else
             due = now.AddMilliseconds(RetryMs);
@@ -53,10 +51,10 @@ sealed class Probe
 
     public bool OnSignRead(int x, int y)
     {
-        if (!shown.Contains((x, y)))
+        if (!shown.TryGetValue((x, y), out var at))
             return false;
         Hide();
-        if (IsMobile == null)
+        if (IsMobile == null && (DateTime.UtcNow - at).TotalMilliseconds <= LateMs)
             Finish(true);
         return true;
     }
@@ -71,7 +69,6 @@ sealed class Probe
         int turn = phase++ % spots.Count;
         spots = [.. spots.Skip(turn), .. spots.Take(turn)];
         index = 0;
-        startedAt = DateTime.UtcNow;
         Show(spots[0]);
         return true;
     }
@@ -80,7 +77,7 @@ sealed class Probe
     {
         current = spot;
         shownAt = DateTime.UtcNow;
-        shown.Add(spot.Key);
+        shown[spot.Key] = shownAt;
         player.SendRawData(TilePacket.Sign(spot));
     }
 
