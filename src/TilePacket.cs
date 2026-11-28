@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Terraria;
+using Terraria.DataStructures;
 using TShockAPI;
 
 namespace MobileDetect;
@@ -9,7 +11,7 @@ static class TilePacket
 {
     const ushort SignTile = 55, DirtTile = 0, WoodWall = 4;
     const short WallSignFrameX = 144, AltFrameY = 36;
-    const byte Margin = 3;
+    const byte Margin = 5;
 
     public static byte[] Sign(SignSpot spot) => Build(spot.X, spot.Y - 2, 2, 4, (w, x, y, tile) =>
     {
@@ -23,10 +25,22 @@ static class TilePacket
 
     public static byte[] Restore(SignSpot spot)
     {
-        int x0 = Math.Max(1, spot.X - Margin), y0 = Math.Max(1, spot.Y - 2 - Margin);
-        int x1 = Math.Min(Main.maxTilesX - 2, spot.X + 1 + Margin), y1 = Math.Min(Main.maxTilesY - 2, spot.Y + 1 + Margin);
+        var (x0, y0, x1, y1) = Around(spot);
         return Build(x0, y0, x1 - x0 + 1, y1 - y0 + 1, (w, _, _, tile) => WriteTile(w, tile));
     }
+
+    public static IEnumerable<int> EntitiesAround(SignSpot spot)
+    {
+        var (x0, y0, x1, y1) = Around(spot);
+        for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                if (TileEntity.ByPosition.TryGetValue(new Point16(x, y), out var entity))
+                    yield return entity.ID;
+    }
+
+    static (int, int, int, int) Around(SignSpot spot) => (
+        Math.Max(1, spot.X - Margin), Math.Max(1, spot.Y - 2 - Margin),
+        Math.Min(Main.maxTilesX - 2, spot.X + 1 + Margin), Math.Min(Main.maxTilesY - 2, spot.Y + 1 + Margin));
 
     static void WriteSign(BinaryWriter w, ITile t, int i, int j)
     {

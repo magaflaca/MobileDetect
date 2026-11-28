@@ -86,7 +86,11 @@ sealed class Probe
     void Hide()
     {
         if (current is { } spot)
+        {
             player.SendRawData(TilePacket.Restore(spot));
+            foreach (int id in TilePacket.EntitiesAround(spot))
+                player.SendData(PacketTypes.UpdateTileEntity, "", id);
+        }
         current = null;
     }
 
