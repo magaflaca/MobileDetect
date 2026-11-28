@@ -33,7 +33,7 @@ sealed class Probe
         }
         if ((now - shownAt).TotalMilliseconds < TimeoutMs)
             return;
-        pending = false;
+        Hide();
         if (++attempts >= MaxAttempts)
             Finish(false);
         else
@@ -44,7 +44,7 @@ sealed class Probe
     {
         if (!pending || x != x0 || y != y0)
             return false;
-        pending = false;
+        Hide();
         Finish(true);
         return true;
     }
@@ -57,6 +57,12 @@ sealed class Probe
         pending = true;
         shownAt = DateTime.UtcNow;
         player.SendRawData(TilePacket.Sign(x0, y0));
+    }
+
+    void Hide()
+    {
+        pending = false;
+        player.SendRawData(TilePacket.Restore(x0, y0, 2, 2));
     }
 
     void Finish(bool mobile)
