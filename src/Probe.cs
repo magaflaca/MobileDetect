@@ -8,14 +8,16 @@ namespace MobileDetect;
 
 sealed class Probe
 {
-    const int ShowMs = 600, LateMs = 3000, RetryMs = 1500, WaitMs = 500, MaxAttempts = 3;
+    const int ShowMs = 600, LateMs = 3000, RetryMs = 1500, WaitMs = 500, MaxAttempts = 3, AckFrames = 3;
+
+    static int nextToken = 0x4D440000;
 
     readonly TSPlayer player;
     readonly Ping ping;
     readonly Dictionary<(int, int), DateTime> shown = [];
     List<SignSpot> spots = [];
     SignSpot? current;
-    int attempts, phase, index;
+    int attempts, phase, index, token, acksLeft;
     DateTime due, shownAt;
 
     public Probe(TSPlayer player, Ping ping, int delayMs)
@@ -38,15 +40,30 @@ sealed class Probe
                 due = now.AddMilliseconds(WaitMs);
             return;
         }
-        if ((now - shownAt).TotalMilliseconds < ping[player.Index] + ShowMs)
-            return;
+        if ((now - shownAt).TotalMilliseconds >= ping[player.Index] + ShowMs)
+            Next();
+    }
+
+    public bool OnAck(int value)
+    {
+        if (current is null || value != token)
+            return false;
+        if (--acksLeft > 0)
+            SendAck();
+        else
+            Next();
+        return true;
+    }
+
+    void Next()
+    {
         Hide();
         if (++index < spots.Count)
             Show(spots[index]);
         else if (++attempts >= MaxAttempts)
             Finish(Platform.PC);
         else
-            due = now.AddMilliseconds(RetryMs);
+            due = DateTime.UtcNow.AddMilliseconds(RetryMs);
     }
 
     public bool OnSignRead(int x, int y)
@@ -81,6 +98,14 @@ sealed class Probe
         shownAt = DateTime.UtcNow;
         shown[spot.Key] = shownAt;
         player.SendRawData(TilePacket.Sign(spot));
+        acksLeft = AckFrames;
+        SendAck();
+    }
+
+    void SendAck()
+    {
+        token = nextToken++;
+        player.SendRawData(AckPacket.Build(token));
     }
 
     void Hide()

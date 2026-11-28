@@ -71,6 +71,11 @@ public sealed class Plugin : TerrariaPlugin
         int who = e.Msg.whoAmI;
         if (e.MsgID == PacketTypes.PlayerInfo)
             ping.Stop(who);
+        else if (e.MsgID == AckPacket.Id && probes[who] is { } acked)
+        {
+            if (AckPacket.TryRead(e.Msg.readBuffer, e.Index, e.Length - 1, out int value) && acked.OnAck(value))
+                e.Handled = true;
+        }
         else if (e.MsgID == PacketTypes.SignRead && probes[who] is { } probe)
         {
             var data = e.Msg.readBuffer;
