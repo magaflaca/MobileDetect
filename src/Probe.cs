@@ -8,7 +8,7 @@ namespace MobileDetect;
 
 sealed class Probe
 {
-    const int ShowMs = 600, LateMs = 3000, RetryMs = 1500, WaitMs = 500, MaxAttempts = 6;
+    const int ShowMs = 600, LateMs = 3000, RetryMs = 1500, WaitMs = 500, MaxAttempts = 3;
 
     readonly TSPlayer player;
     readonly Ping ping;
