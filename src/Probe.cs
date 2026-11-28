@@ -8,7 +8,7 @@ namespace MobileDetect;
 
 sealed class Probe
 {
-    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 4000, WaitMs = 500, MaxAttempts = 3;
+    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 1500, WaitMs = 500, MaxAttempts = 6;
 
     readonly TSPlayer player;
     readonly HashSet<(int, int)> shown = [];
@@ -91,7 +91,9 @@ sealed class Probe
         current = null;
     }
 
-    static bool IsIdle(Player p) => !p.dead && p.velocity.Length() <= 2f;
+    static bool IsIdle(Player p) =>
+        !p.dead && p.velocity.Length() <= 2f && !p.controlUseItem && p.itemAnimation == 0
+        && !p.controlLeft && !p.controlRight && !p.controlJump;
 
     void Finish(bool mobile)
     {
