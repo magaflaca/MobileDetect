@@ -7,20 +7,35 @@ namespace MobileDetect;
 
 static class TilePacket
 {
-    const ushort SignTile = 55;
+    const ushort SignTile = 55, WoodWall = 4;
+    const short WallSignFrameX = 144;
+    const byte ShadowPaint = 29, Margin = 3;
 
-    public static byte[] Sign(int x0, int y0) => Build(x0, y0, 2, 2, (w, x, y, _) =>
+    public static byte[] Sign(SignSpot spot) => Build(spot.X, spot.Y, 2, 2, (w, x, y, tile) => WriteSign(w, tile, x - spot.X, y - spot.Y));
+
+    public static byte[] Restore(SignSpot spot)
     {
-        w.Write((byte)1);
-        w.Write((byte)0);
-        w.Write((byte)0);
-        w.Write(SignTile);
-        w.Write((short)((x - x0) * 18));
-        w.Write((short)((y - y0) * 18));
-    });
+        int x0 = Math.Max(1, spot.X - Margin), y0 = Math.Max(1, spot.Y - Margin);
+        int x1 = Math.Min(Main.maxTilesX - 2, spot.X + 1 + Margin), y1 = Math.Min(Main.maxTilesY - 2, spot.Y + 1 + Margin);
+        return Build(x0, y0, x1 - x0 + 1, y1 - y0 + 1, (w, _, _, tile) => WriteTile(w, tile));
+    }
 
-    public static byte[] Restore(int x0, int y0, int width, int height) =>
-        Build(x0, y0, width, height, (w, _, _, tile) => WriteTile(w, tile));
+    static void WriteSign(BinaryWriter w, ITile t, int i, int j)
+    {
+        bool wall = t.wall > 0;
+        byte wallColor = wall ? t.wallColor() : (byte)0;
+        w.Write((byte)(1 | 4));
+        w.Write((byte)(4 | (wallColor > 0 ? 8 : 0)));
+        w.Write(wall ? WallFlags(t) : (byte)8);
+        w.Write(ShadowPaint);
+        if (wallColor > 0) w.Write(wallColor);
+        w.Write(SignTile);
+        w.Write((short)(WallSignFrameX + i * 18));
+        w.Write((short)(j * 18));
+        w.Write(wall ? t.wall : WoodWall);
+    }
+
+    static byte WallFlags(ITile t) => (byte)((t.fullbrightWall() ? 2 : 0) | (t.invisibleWall() ? 8 : 0));
 
     static byte[] Build(int x0, int y0, int width, int height, Action<BinaryWriter, int, int, ITile> write)
     {

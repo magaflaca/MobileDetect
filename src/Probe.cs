@@ -1,18 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Terraria;
 using TShockAPI;
 
 namespace MobileDetect;
 
 sealed class Probe
 {
-    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 4000, MaxAttempts = 3;
+    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 4000, WaitMs = 500, MaxAttempts = 3;
 
     readonly TSPlayer player;
     readonly HashSet<(int, int)> shown = [];
-    int attempts, index, x0, y0;
-    int[] spots = [];
-    bool pending;
+    List<SignSpot> spots = [];
+    SignSpot? current;
+    int attempts, phase, index;
     DateTime due, shownAt, startedAt;
 
     public Probe(TSPlayer player, int delayMs)
@@ -28,13 +30,13 @@ sealed class Probe
         if (IsMobile != null || !player.Active)
             return;
         var now = DateTime.UtcNow;
-        if (!pending)
+        if (current is null)
         {
-            if (now >= due)
-                Start();
+            if (now >= due && !Start())
+                due = now.AddMilliseconds(WaitMs);
             return;
         }
-        if (index + 1 < spots.Length && (now - shownAt).TotalMilliseconds >= SwapMs)
+        if (index + 1 < spots.Count && (now - shownAt).TotalMilliseconds >= SwapMs)
         {
             Hide();
             Show(spots[++index]);
@@ -53,38 +55,43 @@ sealed class Probe
     {
         if (!shown.Contains((x, y)))
             return false;
-        if (pending)
-            Hide();
+        Hide();
         if (IsMobile == null)
             Finish(true);
         return true;
     }
 
-    void Start()
+    bool Start()
     {
-        var p = player.TPlayer;
-        int tx = (int)(p.Center.X / 16f);
-        y0 = (int)(p.Center.Y / 16f) - 1;
-        spots = attempts % 2 == 0 ? [tx - 1, tx] : [tx, tx - 1];
+        if (!IsIdle(player.TPlayer))
+            return false;
+        spots = SignSpot.AtHips(player.TPlayer).ToList();
+        if (spots.Count == 0)
+            return false;
+        int turn = phase++ % spots.Count;
+        spots = [.. spots.Skip(turn), .. spots.Take(turn)];
         index = 0;
         startedAt = DateTime.UtcNow;
         Show(spots[0]);
+        return true;
     }
 
-    void Show(int x)
+    void Show(SignSpot spot)
     {
-        x0 = x;
-        pending = true;
+        current = spot;
         shownAt = DateTime.UtcNow;
-        shown.Add((x0, y0));
-        player.SendRawData(TilePacket.Sign(x0, y0));
+        shown.Add((spot.X, spot.Y));
+        player.SendRawData(TilePacket.Sign(spot));
     }
 
     void Hide()
     {
-        pending = false;
-        player.SendRawData(TilePacket.Restore(x0, y0, 2, 2));
+        if (current is { } spot)
+            player.SendRawData(TilePacket.Restore(spot));
+        current = null;
     }
+
+    static bool IsIdle(Player p) => !p.dead && p.velocity.Length() <= 2f;
 
     void Finish(bool mobile)
     {
