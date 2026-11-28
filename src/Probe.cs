@@ -65,7 +65,7 @@ sealed class Probe
     {
         if (!IsIdle(player.TPlayer))
             return false;
-        spots = SignSpot.AtHips(player.TPlayer).ToList();
+        spots = SignSpot.AtFeet(player.TPlayer).ToList();
         if (spots.Count == 0)
             return false;
         int turn = phase++ % spots.Count;
