@@ -7,6 +7,8 @@ namespace MobileDetect;
 
 readonly record struct SignSpot(int X, int Y)
 {
+    public (int X, int Y) Key => (X, Y - 2);
+
     public static IEnumerable<SignSpot> AtFeet(Player player)
     {
         int fx = (int)(player.Bottom.X / 16f), fy = (int)((player.Bottom.Y - 4f) / 16f);
@@ -18,7 +20,7 @@ readonly record struct SignSpot(int X, int Y)
                select spot;
     }
 
-    bool IsUsable => WorldGen.InWorld(X, Y, 12) && !Tiles(Y).Any(IsFloor);
+    bool IsUsable => WorldGen.InWorld(X, Y, 12) && !Tiles(Y).Any(IsFloor) && !Tiles(Y - 2).Any(IsSign);
 
     bool HasVine => Tiles(Y).Any(t => t.active() && TileID.Sets.IsVine[t.type]);
 
@@ -30,4 +32,6 @@ readonly record struct SignSpot(int X, int Y)
     }
 
     static bool IsFloor(ITile t) => t.active() && (Main.tileSolid[t.type] || Main.tileSolidTop[t.type]);
+
+    static bool IsSign(ITile t) => t.active() && Main.tileSign[t.type];
 }

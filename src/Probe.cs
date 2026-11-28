@@ -80,7 +80,7 @@ sealed class Probe
     {
         current = spot;
         shownAt = DateTime.UtcNow;
-        shown.Add((spot.X, spot.Y));
+        shown.Add(spot.Key);
         player.SendRawData(TilePacket.Sign(spot));
     }
 

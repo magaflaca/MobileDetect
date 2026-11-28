@@ -7,15 +7,23 @@ namespace MobileDetect;
 
 static class TilePacket
 {
-    const ushort SignTile = 55, WoodWall = 4;
-    const short WallSignFrameX = 144;
+    const ushort SignTile = 55, DirtTile = 0, WoodWall = 4;
+    const short WallSignFrameX = 144, AltFrameY = 36;
     const byte ShadowPaint = 29, Margin = 3;
 
-    public static byte[] Sign(SignSpot spot) => Build(spot.X, spot.Y, 2, 2, (w, x, y, tile) => WriteSign(w, tile, x - spot.X, y - spot.Y));
+    public static byte[] Sign(SignSpot spot) => Build(spot.X, spot.Y - 2, 2, 4, (w, x, y, tile) =>
+    {
+        if (y >= spot.Y)
+            WriteSign(w, tile, x - spot.X, y - spot.Y);
+        else if (!tile.active() && tile.liquid == 0)
+            WriteGuard(w, tile);
+        else
+            WriteTile(w, tile);
+    });
 
     public static byte[] Restore(SignSpot spot)
     {
-        int x0 = Math.Max(1, spot.X - Margin), y0 = Math.Max(1, spot.Y - Margin);
+        int x0 = Math.Max(1, spot.X - Margin), y0 = Math.Max(1, spot.Y - 2 - Margin);
         int x1 = Math.Min(Main.maxTilesX - 2, spot.X + 1 + Margin), y1 = Math.Min(Main.maxTilesY - 2, spot.Y + 1 + Margin);
         return Build(x0, y0, x1 - x0 + 1, y1 - y0 + 1, (w, _, _, tile) => WriteTile(w, tile));
     }
@@ -31,8 +39,20 @@ static class TilePacket
         if (wallColor > 0) w.Write(wallColor);
         w.Write(SignTile);
         w.Write((short)(WallSignFrameX + i * 18));
-        w.Write((short)(j * 18));
+        w.Write((short)(AltFrameY + j * 18));
         w.Write(wall ? t.wall : WoodWall);
+    }
+
+    static void WriteGuard(BinaryWriter w, ITile t)
+    {
+        bool wall = t.wall > 0;
+        byte wallColor = wall ? t.wallColor() : (byte)0;
+        w.Write((byte)(1 | 128 | (wall ? 4 : 0)));
+        w.Write((byte)(wallColor > 0 ? 8 : 0));
+        w.Write((byte)(4 | (wall ? WallFlags(t) : 0)));
+        if (wallColor > 0) w.Write(wallColor);
+        w.Write(DirtTile);
+        if (wall) w.Write(t.wall);
     }
 
     static byte WallFlags(ITile t) => (byte)((t.fullbrightWall() ? 2 : 0) | (t.invisibleWall() ? 8 : 0));
