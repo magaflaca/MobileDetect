@@ -8,7 +8,7 @@ namespace MobileDetect;
 [ApiVersion(2, 1)]
 public sealed class Plugin : TerrariaPlugin
 {
-    const int ProbeDelayMs = 3000;
+    const int ProbeDelayMs = 50;
 
     readonly Probe[] probes = new Probe[Main.maxPlayers];
 

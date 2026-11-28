@@ -1,16 +1,19 @@
 using System;
+using System.Collections.Generic;
 using TShockAPI;
 
 namespace MobileDetect;
 
 sealed class Probe
 {
-    const int TimeoutMs = 1500, RetryMs = 4000, MaxAttempts = 3;
+    const int SwapMs = 250, TimeoutMs = 1500, RetryMs = 4000, MaxAttempts = 3;
 
     readonly TSPlayer player;
-    int attempts, x0, y0;
+    readonly HashSet<(int, int)> shown = [];
+    int attempts, index, x0, y0;
+    int[] spots = [];
     bool pending;
-    DateTime due, shownAt;
+    DateTime due, shownAt, startedAt;
 
     public Probe(TSPlayer player, int delayMs)
     {
@@ -28,10 +31,16 @@ sealed class Probe
         if (!pending)
         {
             if (now >= due)
-                Show();
+                Start();
             return;
         }
-        if ((now - shownAt).TotalMilliseconds < TimeoutMs)
+        if (index + 1 < spots.Length && (now - shownAt).TotalMilliseconds >= SwapMs)
+        {
+            Hide();
+            Show(spots[++index]);
+            return;
+        }
+        if ((now - startedAt).TotalMilliseconds < TimeoutMs)
             return;
         Hide();
         if (++attempts >= MaxAttempts)
@@ -42,20 +51,32 @@ sealed class Probe
 
     public bool OnSignRead(int x, int y)
     {
-        if (!pending || x != x0 || y != y0)
+        if (!shown.Contains((x, y)))
             return false;
-        Hide();
-        Finish(true);
+        if (pending)
+            Hide();
+        if (IsMobile == null)
+            Finish(true);
         return true;
     }
 
-    void Show()
+    void Start()
     {
         var p = player.TPlayer;
-        x0 = (int)(p.Center.X / 16f) - 1;
+        int tx = (int)(p.Center.X / 16f);
         y0 = (int)(p.Center.Y / 16f) - 1;
+        spots = attempts % 2 == 0 ? [tx - 1, tx] : [tx, tx - 1];
+        index = 0;
+        startedAt = DateTime.UtcNow;
+        Show(spots[0]);
+    }
+
+    void Show(int x)
+    {
+        x0 = x;
         pending = true;
         shownAt = DateTime.UtcNow;
+        shown.Add((x0, y0));
         player.SendRawData(TilePacket.Sign(x0, y0));
     }
 
