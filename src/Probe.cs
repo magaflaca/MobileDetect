@@ -25,11 +25,11 @@ sealed class Probe
         due = DateTime.UtcNow.AddMilliseconds(delayMs);
     }
 
-    public bool? IsMobile { get; private set; }
+    public Platform Result { get; private set; }
 
     public void Update()
     {
-        if (IsMobile != null || !player.Active)
+        if (Result != Platform.Unknown || !player.Active)
             return;
         var now = DateTime.UtcNow;
         if (current is null)
@@ -44,7 +44,7 @@ sealed class Probe
         if (++index < spots.Count)
             Show(spots[index]);
         else if (++attempts >= MaxAttempts)
-            Finish(false);
+            Finish(Platform.PC);
         else
             due = now.AddMilliseconds(RetryMs);
     }
@@ -54,10 +54,12 @@ sealed class Probe
         if (!shown.TryGetValue((x, y), out var at))
             return false;
         Hide();
-        if (IsMobile == null && (DateTime.UtcNow - at).TotalMilliseconds <= LateMs)
-            Finish(true);
+        if (Result == Platform.Unknown && (DateTime.UtcNow - at).TotalMilliseconds <= LateMs)
+            Finish(Platform.Mobile);
         return true;
     }
+
+    public void Cancel() => Hide();
 
     bool Start()
     {
@@ -92,9 +94,10 @@ sealed class Probe
         !p.dead && p.velocity.Length() <= 2f && !p.controlUseItem && p.itemAnimation == 0
         && !p.controlLeft && !p.controlRight && !p.controlJump;
 
-    void Finish(bool mobile)
+    void Finish(Platform platform)
     {
-        IsMobile = mobile;
-        TShock.Log.ConsoleInfo($"[MobileDetect] {player.Name}: {(mobile ? "mobile" : "pc")}");
+        Result = platform;
+        TShock.Log.ConsoleInfo($"[MobileDetect] {player.Name}: {platform.ToString().ToLowerInvariant()}");
+        Platforms.Raise(player, platform);
     }
 }
