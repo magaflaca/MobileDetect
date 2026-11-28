@@ -9,7 +9,7 @@ static class TilePacket
 {
     const ushort SignTile = 55, DirtTile = 0, WoodWall = 4;
     const short WallSignFrameX = 144, AltFrameY = 36;
-    const byte ShadowPaint = 29, Margin = 3;
+    const byte Margin = 3;
 
     public static byte[] Sign(SignSpot spot) => Build(spot.X, spot.Y - 2, 2, 4, (w, x, y, tile) =>
     {
@@ -33,9 +33,8 @@ static class TilePacket
         bool wall = t.wall > 0;
         byte wallColor = wall ? t.wallColor() : (byte)0;
         w.Write((byte)(1 | 4));
-        w.Write((byte)(4 | (wallColor > 0 ? 8 : 0)));
+        w.Write((byte)(wallColor > 0 ? 8 : 0));
         w.Write(wall ? WallFlags(t) : (byte)8);
-        w.Write(ShadowPaint);
         if (wallColor > 0) w.Write(wallColor);
         w.Write(SignTile);
         w.Write((short)(WallSignFrameX + i * 18));
