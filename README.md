@@ -1,6 +1,6 @@
 # MobileDetect
 
-TShock plugin that tells phone players from PC players
+TShock plugin that tells phone players from PC players.
 
 When a player joins, they alone are shown a sign at their feet for a moment. A phone asks the
 server for its text on its own; a PC never does.
